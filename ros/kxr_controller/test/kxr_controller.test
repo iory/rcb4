@@ -4,6 +4,10 @@
   <arg name="publish_imu" default="true" />
   <arg name="use_rcb4" default="false" doc="Flag to use RCB4 mini board"/>
   <arg name="frame_count" default="50" />
+  <!-- rostest saves each test's results as rosunit-<test-name>.xml, so the
+       same test-name in several add_rostest runs overwrites the earlier
+       results, failures included. Make it unique per argument set. -->
+  <arg name="test_suffix" value="_ns$(arg namespace)_rcb4_$(arg use_rcb4)" />
 
   <include file="$(find kxr_controller)/launch/kxr_controller.launch">
     <arg name="urdf_path" value="$(find kxr_models)/urdf/kxr_test_head.urdf" />
@@ -16,7 +20,7 @@
   </include>
 
   <group if="$(eval len(arg('namespace')) > 0)" ns="$(arg namespace)" >
-    <test test-name="test_ros_topics"
+    <test test-name="test_ros_topics$(arg test_suffix)"
           name="test_ros_topics"
           pkg="jsk_tools" type="test_topic_published.py"
           retry="1" >
@@ -33,7 +37,7 @@
     </test>
 
     <group unless="$(arg use_rcb4)" >
-      <test test-name="test_ros_topics_for_armh7"
+      <test test-name="test_ros_topics_for_armh7$(arg test_suffix)"
             name="test_ros_topics_for_armh7"
             pkg="jsk_tools" type="test_topic_published.py"
             retry="1" >
@@ -47,7 +51,7 @@
 
 
   <group unless="$(eval len(arg('namespace')) > 0)">
-    <test test-name="test_ros_topics"
+    <test test-name="test_ros_topics$(arg test_suffix)"
           name="test_ros_topics"
           pkg="jsk_tools" type="test_topic_published.py"
           retry="1" >
@@ -64,7 +68,7 @@
     </test>
 
     <group unless="$(arg use_rcb4)" >
-      <test test-name="test_ros_topics_for_armh7"
+      <test test-name="test_ros_topics_for_armh7$(arg test_suffix)"
             name="test_ros_topics_for_armh7"
             pkg="jsk_tools" type="test_topic_published.py"
             retry="1" >
@@ -76,7 +80,7 @@
     </group>
   </group>
 
-  <test test-name="test_kxr_controller"
+  <test test-name="test_kxr_controller$(arg test_suffix)"
         name="test_kxr_controller"
         pkg="kxr_controller" type="test_kxr_controller.py" >
     <param name="~namespace" value="$(arg namespace)" />

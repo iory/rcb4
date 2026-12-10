@@ -2,6 +2,10 @@
 
   <arg name="namespace" default="" />
   <arg name="use_rcb4" default="false" doc="Flag to use RCB4 mini board"/>
+  <!-- rostest saves each test's results as rosunit-<test-name>.xml, so the
+       same test-name in several add_rostest runs overwrites the earlier
+       results, failures included. Make it unique per argument set. -->
+  <arg name="test_suffix" value="_ns$(arg namespace)_rcb4_$(arg use_rcb4)" />
 
   <include file="$(find kxr_controller)/launch/kxr_controller.launch">
     <arg name="urdf_path" value="$(find kxr_models)/urdf/kxr_test_head.urdf" />
@@ -14,7 +18,7 @@
     <arg name="namespace" value="$(arg namespace)" />
   </include>
 
-  <test test-name="test_kxr_eus_interface"
+  <test test-name="test_kxr_eus_interface$(arg test_suffix)"
         pkg="roseus" type="roseus"
 	      args="$(find kxreus)/test/kxreus-test.l"
         time-limit="60.0" >

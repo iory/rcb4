@@ -21,6 +21,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # The one matrix Python version whose run records the hardware video.
+  VIDEO_PYTHON_VERSION: '3.12'
+
 jobs:
   tests:
     name: Run Unit Tests
@@ -43,8 +47,11 @@ jobs:
         python -m pip install --upgrade pip setuptools wheel
         pip install pytest hacking
 
+    # Record and anonymize the hardware video on one Python version only:
+    # deface takes about 90 s per run on the self-hosted runner, and both
+    # versions drive the same hardware the same way.
     - name: Install packages for video
-      if: github.event_name == 'pull_request'
+      if: github.event_name == 'pull_request' && matrix.python-version == env.VIDEO_PYTHON_VERSION
       run: |
         pip install deface
 
@@ -52,18 +59,18 @@ jobs:
       run: pip install .
 
     - name: Set Timestamp and PR Number
-      if: github.event_name == 'pull_request'
+      if: github.event_name == 'pull_request' && matrix.python-version == env.VIDEO_PYTHON_VERSION
       run: echo "VIDEO_FILE_NAME=$(date +'%Y-%m-%d-%H%M')-PR${{ github.event.pull_request.number }}.mp4" >> "$GITHUB_ENV"
 
     - name: Record Video in Background
-      if: github.event_name == 'pull_request'
+      if: github.event_name == 'pull_request' && matrix.python-version == env.VIDEO_PYTHON_VERSION
       run: |
         ffmpeg -f v4l2 -i /dev/video0 -t 600 -vcodec libx264 -an "$VIDEO_FILE_NAME" &
         echo $! > ffmpeg_pid.txt
     - name: Run Pytest
       run: pytest -v tests
     - name: Stop Recording
-      if: always() && (github.event_name == 'pull_request')
+      if: always() && github.event_name == 'pull_request' && matrix.python-version == env.VIDEO_PYTHON_VERSION
       run: |
         if [ ! -f ffmpeg_pid.txt ]; then
           echo "Recording was not started"
@@ -94,6 +101,11 @@ jobs:
     # the same.
     env:
       BEFORE_INIT: .github/ci/apt-mirrors.sh
+      # Start from an image that already holds the apt dependencies, built in
+      # the step below and kept by the runner's Docker cache. Not pulled: it
+      # exists only on the runner.
+      DOCKER_IMAGE: rcb4-ci-deps:noetic
+      DOCKER_PULL: false
     strategy:
       matrix:
         env:
@@ -101,6 +113,16 @@ jobs:
         os: [self-hosted]
     steps:
       - uses: actions/checkout@v4
+      # The context is only what the Dockerfile reads, so that the layer cache
+      # is invalidated by a changed package.xml and nothing else.
+      - name: Build dependency image
+        run: |
+          find .github/ci/noetic-deps.Dockerfile .github/ci/apt-mirrors.sh ros -maxdepth 2 \
+              \( -name noetic-deps.Dockerfile -o -name apt-mirrors.sh -o -name package.xml \) -print \
+            | tar -cf - -T - \
+            | docker build -f .github/ci/noetic-deps.Dockerfile -t "$DOCKER_IMAGE" -
+          # Drop the image a rebuild replaced.
+          docker image prune -f --filter label=rcb4-ci-deps
       - uses: 'ros-industrial/industrial_ci@master'
         env: ${{matrix.env}}
 

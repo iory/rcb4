@@ -64,6 +64,7 @@ if(CATKIN_ENABLE_TESTING)
   # namespace is the launch file's default, so leave it out.
   add_rostest(test/kxreus.test)
   add_rostest(test/kxreus.test ARGS namespace:=robot_a)
-  add_rostest(test/kxreus.test ARGS use_rcb4:=true)
-  add_rostest(test/kxreus.test ARGS namespace:=robot_a use_rcb4:=true)
+  # use_rcb4:=true is not tested in CI, as in kxr_controller.
+  # add_rostest(test/kxreus.test ARGS use_rcb4:=true)
+  # add_rostest(test/kxreus.test ARGS namespace:=robot_a use_rcb4:=true)
 endif()

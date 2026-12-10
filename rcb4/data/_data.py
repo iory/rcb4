@@ -3,6 +3,7 @@ import os
 import os.path as osp
 import re
 import subprocess
+import sys
 
 from colorama import Fore
 from colorama import Style
@@ -11,7 +12,54 @@ from rcb4._lazy_imports import _lazy_gdown
 from rcb4._lazy_imports import _lazy_gdown_version
 
 data_dir = osp.abspath(osp.dirname(__file__))
-_default_cache_dir = osp.expanduser("~/.rcb4")
+_legacy_cache_dir = osp.expanduser(osp.join("~", ".rcb4"))
+_legacy_notice_shown = False
+
+
+def _default_cache_dir():
+    """Return ``$XDG_CACHE_HOME/rcb4``, or ``~/.cache/rcb4``.
+
+    The XDG location is used on every platform, macOS included, so that
+    the same path works on every machine.
+
+    Returns
+    -------
+    str
+        Default cache directory.
+    """
+    xdg_cache_home = os.environ.get("XDG_CACHE_HOME")
+    if not xdg_cache_home:
+        xdg_cache_home = osp.expanduser(osp.join("~", ".cache"))
+    return osp.join(xdg_cache_home, "rcb4")
+
+
+def _notify_legacy_cache_dir(cache_dir):
+    """Tell the user once that ``~/.rcb4`` is no longer used.
+
+    Nothing is moved: the old directory only holds downloads that are
+    fetched again on demand.
+
+    Parameters
+    ----------
+    cache_dir : str
+        Cache directory now in use.
+    """
+    global _legacy_notice_shown
+    if _legacy_notice_shown:
+        return
+    _legacy_notice_shown = True
+    if not osp.isdir(_legacy_cache_dir):
+        return
+    if osp.abspath(cache_dir) == osp.abspath(_legacy_cache_dir):
+        return
+    print(
+        Fore.YELLOW
+        + f"[rcb4] The cache moved to {cache_dir}. {_legacy_cache_dir} is "
+        + "no longer used and can be deleted,\n"
+        + f"       or set RCB4_CACHE_DIR={_legacy_cache_dir} to keep using it."
+        + Style.RESET_ALL,
+        file=sys.stderr,
+    )
 
 
 def _version_tuple(version_string):
@@ -60,7 +108,20 @@ def get_latest_version(elf_infos):
 
 
 def get_cache_dir():
-    return os.environ.get("RCB4_CACHE_DIR", _default_cache_dir)
+    """Return the directory downloads (ELF, stlink) are cached in.
+
+    Returns
+    -------
+    str
+        ``RCB4_CACHE_DIR`` if set, otherwise ``$XDG_CACHE_HOME/rcb4``
+        (``~/.cache/rcb4`` when ``XDG_CACHE_HOME`` is unset).
+    """
+    cache_dir = os.environ.get("RCB4_CACHE_DIR")
+    if cache_dir:
+        return osp.expanduser(cache_dir)
+    cache_dir = _default_cache_dir()
+    _notify_legacy_cache_dir(cache_dir)
+    return cache_dir
 
 
 def kondoh7_elf(version="latest"):

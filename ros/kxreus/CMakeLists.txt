@@ -57,8 +57,13 @@ if(CATKIN_ENABLE_TESTING)
       roslaunch_add_file_check(${LAUNCH_FILE})
     endforeach()
   endif()
-  add_rostest(test/kxreus.test ARGS namespace:="")
-  add_rostest(test/kxreus.test ARGS namespace:="robot_a")
-  add_rostest(test/kxreus.test ARGS namespace:="" use_rcb4:=true)
-  add_rostest(test/kxreus.test ARGS namespace:="robot_a" use_rcb4:=true)
+  # Do not quote argument values here: add_rostest puts ARGS into the result
+  # file name verbatim, the shell strips the quotes before rostest writes the
+  # file, and catkin then reports it MISSING in an XML file that the quotes
+  # make unreadable, so catkin_test_results skips the failure. An empty
+  # namespace is the launch file's default, so leave it out.
+  add_rostest(test/kxreus.test)
+  add_rostest(test/kxreus.test ARGS namespace:=robot_a)
+  add_rostest(test/kxreus.test ARGS use_rcb4:=true)
+  add_rostest(test/kxreus.test ARGS namespace:=robot_a use_rcb4:=true)
 endif()

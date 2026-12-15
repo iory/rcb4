@@ -183,6 +183,57 @@ The interactive interface allows you to:
 | d | Reset to default EEPROM parameters |
 | q | Quit |
 
+## Separate servos that share an ID (ics-separate)
+
+Several ICS servos with the same ID on one line cannot be told apart, and the ICS ID command has no address, so normally each has to be unplugged and renumbered alone. `ics-separate` gives every servo its own ID while all stay connected.
+
+```bash
+ics-separate            # asks before writing
+ics-separate --count 8  # also checks that 8 servos were found
+```
+
+```
+IDs answering: 9; shared: 9
+  ID 9, awake 1170.00 ms in: some (now ID 0) -- one servo each: 0
+  ID 9, awake 1222.50 ms in: some (now ID 1)
+  ID 1, awake 1196.25 ms in: some (now ID 2)
+  ID 9, awake 1248.75 ms in: some (now ID 3) -- one servo each: 3, 9
+  ...
+8 servos now have their own IDs: 0, 1, 2, 3, 4, 5, 6, 9 (55.2 s)
+```
+
+| Option | Meaning |
+|--------|---------|
+| `--port` | Serial device of the adapter (default: the first Dual USB Adapter) |
+| `--baudrate` | Baud rate of the servos (default: the one they answer at) |
+| `--count` | Number of servos on the line; the result is checked against it |
+| `--max-rounds` | Restart cycles before giving up |
+| `--park` | Older method for servos at 115200 bps; they end up at 1.25 Mbps |
+| `-y` | Do not ask before writing |
+
+### What to expect
+
+- **Only IDs change.** Nothing else in the EEPROM is written, so every servo keeps its own factory calibration. Servos that already have their own ID keep it.
+- **New IDs are the lowest free ones**, in no particular order. Which servo got which ID has to be found out afterwards, for example by moving one at a time with `ics-manager`.
+- **The servos restart** several times and lose torque while they do. Do this with nothing loaded on the horns.
+- **Use the Dual USB Adapter in ICS mode on Linux.** The timing has to be good to a few tens of microseconds; it was measured with the adapter's low-latency mode, which the code sets.
+
+### How it works
+
+A servo that is left with an unfinished command restarts when a time limit of its own runs out (0.935 to 1.105 s on the servos measured, the same every time for each servo) and hears nothing for 150 ms. Only the servos of the ID the command was addressed to do that. So the servos of a shared ID wake up one after the other, always in the same order. An ID write sent at a moment in between is taken only by those already awake: the group is split in two. Halving the time again and again splits it down to single servos.
+
+Servos of other IDs would take that ID write too. They are kept out of its reach by handing each of them the first two bytes of an EEPROM write: a servo holding those takes whatever follows for data, not for a command, and restarts by itself a second later.
+
+### If it stops
+
+- **"the line is disturbed"**: switch the servo power off and on, then run the command again. Servos already separated keep their new IDs. During the last 65 ms before it hears again, a restarting servo looks at the line every 10 ms, and traffic at such a moment puts it in a state that garbles everything on the line until its power is cycled. The command sends only five bytes in that time, so this is rare, but it cannot be ruled out. On a USB hub with per-port power switching, `uhubctl -l <hub> -p <port> -a off` and `on` for the adapter's port had the same effect.
+- **"wake up within 50 us of each other"**: two servos restart too close together to be told apart. Unplug one of them.
+- **Do not interrupt it by sending other commands** on the same line. A servo waiting for EEPROM data would take them for data.
+
+### What was tested
+
+Eight KRS servos at 1.25 Mbps, all given one ID and separated again: 20 times out of 20, in 55 s and 9 restart cycles each, with every calibration unchanged. The two closest servos woke up 0.5 ms apart. Other baud rates and other servo types are untested. The measurements behind the timings are written down at the top of `rcb4/ics_separate.py`.
+
 ## RCB-4 board ROM (rcb4-rom)
 
 A HeartToHeart4 project in an RCB-4 / RCB-4mini's ROM moves the servos at power-up
